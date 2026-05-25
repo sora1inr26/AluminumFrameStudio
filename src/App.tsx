@@ -1631,15 +1631,9 @@ export default function App() {
 
                 {preview.columnWidths.map((columnWidth, columnIndex) => {
                   const x = preview.columnPositions[columnIndex];
-                  const layerCount = preview.safeColumnLayers[columnIndex];
                   const columnWidthMm = columnWidthMmList[columnIndex] ?? Math.round(safeWidth / safeColumnCount);
-                  const labelBoxX = x + 8;
-                  const labelBoxY = preview.frameY - 44;
-                  const isCompactColumn = columnWidth < 96;
-                  const isVeryCompactColumn = columnWidth < 76;
-                  const labelBoxWidth = Math.max(isCompactColumn ? 44 : 56, columnWidth - 16);
-                  const labelBoxHeight = isCompactColumn ? 30 : 36;
                   const netHeights = netColumnLayerHeightsMmList[columnIndex] ?? [];
+                  const layerCount = preview.safeColumnLayers[columnIndex];
                   const netHeightTotal = netHeights.reduce((sum, current) => sum + current, 0) || Math.max(120, safeHeight - (layerCount + 1) * safeLayerThickness);
                   const totalShelfThickness = (layerCount + 1) * preview.shelfThickness;
                   const availableHeight = Math.max(30, preview.frameHeight - totalShelfThickness);
@@ -1654,19 +1648,32 @@ export default function App() {
                     starts.push(starts[rowIndex - 1] + rowHeights[rowIndex - 1] + preview.shelfThickness);
                     return starts;
                   }, []);
+                  const labelLineY = preview.frameY - 10;
+                  const labelTextY = labelLineY - 5;
+                  const labelLineStartX = x + 6;
+                  const labelLineEndX = x + columnWidth - 6;
 
                   return (
                     <g key={`column-${columnIndex}`}>
                       <rect x={x} y={preview.frameY} width={columnWidth} height={preview.frameHeight} fill={columnIndex % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)'} stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
-                      <rect
-                        x={labelBoxX}
-                        y={labelBoxY}
-                        width={labelBoxWidth}
-                        height={labelBoxHeight}
-                        rx="6"
-                        fill="rgba(6, 10, 16, 0.82)"
-                        stroke="rgba(255, 255, 255, 0.16)"
+                      <line
+                        x1={labelLineStartX}
+                        y1={labelLineY}
+                        x2={labelLineEndX}
+                        y2={labelLineY}
+                        stroke="rgba(255, 210, 132, 0.84)"
+                        strokeWidth="1.2"
+                        markerStart="url(#dimArrow)"
+                        markerEnd="url(#dimArrow)"
                       />
+                      <text
+                        x={x + columnWidth / 2}
+                        y={labelTextY}
+                        className="svg-label svg-label-top"
+                        textAnchor="middle"
+                      >
+                        净宽 {columnWidthMm} mm
+                      </text>
 
                       {Array.from({ length: layerCount - 1 }, (_, rowIndex) => {
                         const rowY = rowStarts[rowIndex] + rowHeights[rowIndex] + preview.shelfThickness / 2;
@@ -1700,38 +1707,20 @@ export default function App() {
                       })}
 
                       {Array.from({ length: layerCount }, (_, rowIndex) => {
-                        if (isVeryCompactColumn) {
-                          return null;
-                        }
-
                         const rowY = rowStarts[rowIndex];
                         const rowHeight = rowHeights[rowIndex];
                         const labelValue = netHeights[rowIndex] ?? 0;
                         return (
                           <text
                             key={`height-label-${rowIndex}`}
-                            x={x + (isCompactColumn ? 11 : 14)}
+                            x={x + 14}
                             y={rowY + rowHeight / 2 + 4}
-                            className={isCompactColumn ? 'svg-label svg-label-compact' : 'svg-label'}
+                            className="svg-label"
                           >
                             {labelValue} mm
                           </text>
                         );
                       })}
-
-                      {isVeryCompactColumn ? (
-                        <text x={x + columnWidth / 2} y={labelBoxY + 18} className="svg-label svg-label-compact" textAnchor="middle">{columnIndex + 1} 列</text>
-                      ) : isCompactColumn ? (
-                        <>
-                          <text x={x + columnWidth / 2} y={labelBoxY + 13} className="svg-label svg-label-compact" textAnchor="middle">{columnIndex + 1} 列 · {layerCount} 层</text>
-                          <text x={x + columnWidth / 2} y={labelBoxY + 25} className="svg-label svg-label-compact" textAnchor="middle">{columnWidthMm} mm</text>
-                        </>
-                      ) : (
-                        <>
-                          <text x={x + columnWidth / 2} y={labelBoxY + 15} className="svg-label" textAnchor="middle">第 {columnIndex + 1} 列 · {layerCount} 层</text>
-                          <text x={x + columnWidth / 2} y={labelBoxY + 31} className="svg-label" textAnchor="middle">净宽 {columnWidthMm} mm</text>
-                        </>
-                      )}
                     </g>
                   );
                 })}
@@ -1743,37 +1732,6 @@ export default function App() {
                   </svg>
                 </div>
 
-                <aside className="preview-overview" aria-label="预览概览信息">
-                  <h3>结构概览</h3>
-                  <table>
-                    <tbody>
-                      <tr>
-                        <th scope="row">列数</th>
-                        <td>{preview.safeColumnCount}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">型材厚度</th>
-                        <td>{safeLayerThickness} mm</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">柜门</th>
-                        <td>{doorMaterial === '无柜门' ? '无' : doorMaterial}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">总层数</th>
-                        <td>{totalLayerCount}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">外框板材</th>
-                        <td>{shellPanelCount} 块</td>
-                      </tr>
-                      <tr>
-                        <th scope="row">列间隔板</th>
-                        <td>{partitionPanelCount} 块</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </aside>
               </div>
 
               <div className="summary-grid">

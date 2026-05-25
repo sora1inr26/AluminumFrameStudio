@@ -59,9 +59,9 @@ select {
 .layout {
   position: relative;
   z-index: 1;
-  max-width: 1440px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 32px;
+  padding: 28px;
   display: grid;
   gap: 24px;
 }
@@ -421,68 +421,55 @@ label span {
   margin-top: 18px;
   display: grid;
   gap: 14px;
-  grid-template-columns: minmax(0, 1fr) 192px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
 .preview-canvas-shell {
   min-width: 0;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(180, 196, 214, 0.42) rgba(255, 255, 255, 0.04);
+}
+
+.preview-canvas-shell::-webkit-scrollbar {
+  height: 10px;
+}
+
+.preview-canvas-shell::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 999px;
+}
+
+.preview-canvas-shell::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  background: rgba(180, 196, 214, 0.34);
+}
+
+.preview-canvas-shell::-webkit-scrollbar-thumb:hover {
+  background: rgba(197, 210, 225, 0.52);
 }
 
 .preview-main .frame-canvas {
   margin-top: 0;
 }
 
-.preview-overview {
-  border-radius: 14px;
-  padding: 10px 11px;
-  background: rgba(8, 12, 20, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.preview-overview h3 {
-  margin: 0 0 8px;
-  font-size: 0.88rem;
-  color: rgba(242, 246, 251, 0.92);
-}
-
-.preview-overview table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.preview-overview th,
-.preview-overview td {
-  border: 0;
-  padding: 6px 2px;
-  font-size: 0.8rem;
-  line-height: 1.3;
-  vertical-align: top;
-}
-
-.preview-overview th {
-  width: 74px;
-  text-transform: none;
-  letter-spacing: 0;
-  color: rgba(209, 220, 232, 0.76);
-  font-weight: 500;
-}
-
-.preview-overview td {
-  color: rgba(245, 248, 252, 0.94);
-  font-weight: 600;
-}
-
 .svg-label {
   fill: rgba(238, 244, 250, 0.76);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.02em;
 }
 
-.svg-label-compact {
+.svg-label-top {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.svg-label-narrow {
   font-size: 10px;
 }
 
