@@ -176,6 +176,24 @@ function normalizeLinkedTwoColumnWidths(widths: number[] | undefined, totalWidth
   return [first, Math.max(40, totalWidth - first)];
 }
 
+function scaleColumnNetWidths(widths: number[] | undefined, columnCount: number, totalWidth: number, fallbackWidth: number) {
+  const normalized = normalizeColumnNetWidths(columnCount, widths, fallbackWidth);
+  const currentTotal = normalized.reduce((sum, current) => sum + current, 0);
+
+  if (currentTotal <= 0) {
+    return Array.from({ length: columnCount }, () => fallbackWidth);
+  }
+
+  const scaled = normalized.map((value) => Math.max(40, Math.round((value / currentTotal) * totalWidth)));
+  const measuredTotal = scaled.reduce((sum, current) => sum + current, 0);
+
+  if (scaled.length > 0 && measuredTotal !== totalWidth) {
+    scaled[scaled.length - 1] += totalWidth - measuredTotal;
+  }
+
+  return scaled;
+}
+
 function buildNetLayerHeightList(totalHeight: number, layerCount: number, profileThickness: number, configuredHeights: number[]) {
   const netTotalHeight = Math.max(layerCount * 60, totalHeight - (layerCount + 1) * profileThickness);
   const configuredTotal = configuredHeights.reduce((sum, current) => sum + current, 0);
@@ -578,6 +596,7 @@ export default function App() {
     [columnNetWidths, safeColumnCount, theoreticalNetWidth],
   );
   const netOverallWidth = Math.max(40 * safeColumnCount, netColumnWidthMmList.reduce((sum, current) => sum + current, 0));
+  const previewCanvasMinWidth = Math.max(760, 220 + safeColumnCount * 120);
   const netColumnLayerHeightsMmList = useMemo(
     () => safeColumnLayers.map((layerCount, columnIndex) => {
       const configuredHeights = safeColumnLayerHeights[columnIndex] ?? [];
@@ -1054,7 +1073,21 @@ export default function App() {
                 <>
                   <label>
                     长度 / 宽度（mm）
-                    <input type="number" min={400} max={3000} value={width} onChange={(event) => setWidth(numberFromString(event.target.value, width))} />
+                    <input
+                      type="number"
+                      min={400}
+                      max={3000}
+                      value={width}
+                      onChange={(event) => {
+                        const nextWidth = numberFromString(event.target.value, width);
+                        setWidth(nextWidth);
+                        setColumnNetWidths((currentWidths) => {
+                          const nextTotal = Math.max(safeColumnCount * 60, nextWidth - (safeColumnCount + 1) * safeLayerThickness);
+                          const nextFallback = Math.max(40, Math.round(nextTotal / safeColumnCount));
+                          return scaleColumnNetWidths(currentWidths, safeColumnCount, nextTotal, nextFallback);
+                        });
+                      }}
+                    />
                   </label>
                   <label>
                     高度（mm）
@@ -1094,13 +1127,13 @@ export default function App() {
                   value={columnCount}
                   onChange={(event) => {
                     const nextCount = clamp(Math.round(numberFromString(event.target.value, columnCount)), 1, 6);
+                    const nextTotal = Math.max(nextCount * 60, safeWidth - (nextCount + 1) * safeLayerThickness);
+                    const nextFallback = Math.max(40, Math.round(nextTotal / nextCount));
                     setColumnCount(nextCount);
                     setColumnNetWidths((currentWidths) => {
-                      const nextFallback = Math.max(40, Math.round(Math.max(nextCount * 60, safeWidth - (nextCount + 1) * safeLayerThickness) / nextCount));
-                      const nextTotal = Math.max(nextCount * 60, safeWidth - (nextCount + 1) * safeLayerThickness);
                       return nextCount === 2
                         ? normalizeLinkedTwoColumnWidths(currentWidths, nextTotal, nextFallback)
-                        : normalizeColumnNetWidths(nextCount, currentWidths, nextFallback);
+                        : scaleColumnNetWidths(currentWidths, nextCount, nextTotal, nextFallback);
                     });
                     setColumnLayers((currentLayers) => {
                       const nextLayers = currentLayers.slice(0, nextCount);
@@ -1503,7 +1536,14 @@ export default function App() {
               </div>
 
               <div className="preview-main">
-                <svg className="frame-canvas" viewBox={`0 0 ${preview.viewWidth} ${preview.viewHeight}`} role="img" aria-label="铝型材框架预览图">
+                <div className="preview-canvas-shell">
+                  <svg
+                    className="frame-canvas"
+                    style={{ minWidth: `${previewCanvasMinWidth}px` }}
+                    viewBox={`0 0 ${preview.viewWidth} ${preview.viewHeight}`}
+                    role="img"
+                    aria-label="铝型材框架预览图"
+                  >
                   <defs>
                     <linearGradient id="wireFill" x1="0" x2="0" y1="0" y2="1">
                       <stop offset="0%" stopColor="rgba(255,255,255,0.08)" />
@@ -1595,8 +1635,10 @@ export default function App() {
                   const columnWidthMm = columnWidthMmList[columnIndex] ?? Math.round(safeWidth / safeColumnCount);
                   const labelBoxX = x + 8;
                   const labelBoxY = preview.frameY - 44;
-                  const labelBoxWidth = Math.max(56, columnWidth - 16);
-                  const labelBoxHeight = 36;
+                  const isCompactColumn = columnWidth < 96;
+                  const isVeryCompactColumn = columnWidth < 76;
+                  const labelBoxWidth = Math.max(isCompactColumn ? 44 : 56, columnWidth - 16);
+                  const labelBoxHeight = isCompactColumn ? 30 : 36;
                   const netHeights = netColumnLayerHeightsMmList[columnIndex] ?? [];
                   const netHeightTotal = netHeights.reduce((sum, current) => sum + current, 0) || Math.max(120, safeHeight - (layerCount + 1) * safeLayerThickness);
                   const totalShelfThickness = (layerCount + 1) * preview.shelfThickness;
@@ -1658,23 +1700,38 @@ export default function App() {
                       })}
 
                       {Array.from({ length: layerCount }, (_, rowIndex) => {
+                        if (isVeryCompactColumn) {
+                          return null;
+                        }
+
                         const rowY = rowStarts[rowIndex];
                         const rowHeight = rowHeights[rowIndex];
                         const labelValue = netHeights[rowIndex] ?? 0;
                         return (
                           <text
                             key={`height-label-${rowIndex}`}
-                            x={x + 14}
+                            x={x + (isCompactColumn ? 11 : 14)}
                             y={rowY + rowHeight / 2 + 4}
-                            className="svg-label"
+                            className={isCompactColumn ? 'svg-label svg-label-compact' : 'svg-label'}
                           >
                             {labelValue} mm
                           </text>
                         );
                       })}
 
-                      <text x={x + columnWidth / 2} y={labelBoxY + 15} className="svg-label" textAnchor="middle">第 {columnIndex + 1} 列 · {layerCount} 层</text>
-                      <text x={x + columnWidth / 2} y={labelBoxY + 31} className="svg-label" textAnchor="middle">净宽 {columnWidthMm} mm</text>
+                      {isVeryCompactColumn ? (
+                        <text x={x + columnWidth / 2} y={labelBoxY + 18} className="svg-label svg-label-compact" textAnchor="middle">{columnIndex + 1} 列</text>
+                      ) : isCompactColumn ? (
+                        <>
+                          <text x={x + columnWidth / 2} y={labelBoxY + 13} className="svg-label svg-label-compact" textAnchor="middle">{columnIndex + 1} 列 · {layerCount} 层</text>
+                          <text x={x + columnWidth / 2} y={labelBoxY + 25} className="svg-label svg-label-compact" textAnchor="middle">{columnWidthMm} mm</text>
+                        </>
+                      ) : (
+                        <>
+                          <text x={x + columnWidth / 2} y={labelBoxY + 15} className="svg-label" textAnchor="middle">第 {columnIndex + 1} 列 · {layerCount} 层</text>
+                          <text x={x + columnWidth / 2} y={labelBoxY + 31} className="svg-label" textAnchor="middle">净宽 {columnWidthMm} mm</text>
+                        </>
+                      )}
                     </g>
                   );
                 })}
@@ -1683,7 +1740,8 @@ export default function App() {
                   <line key={`divider-${index}`} x1={position} y1={preview.frameY} x2={position} y2={preview.frameY + preview.frameHeight} stroke={preview.frameTint} strokeWidth="2" />
                 ))}
 
-                </svg>
+                  </svg>
+                </div>
 
                 <aside className="preview-overview" aria-label="预览概览信息">
                   <h3>结构概览</h3>
