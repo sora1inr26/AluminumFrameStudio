@@ -434,14 +434,53 @@ label span {
 }
 
 .preview-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
   padding: 9px 12px;
   border-radius: 999px;
   background: linear-gradient(120deg, rgba(255, 194, 120, 0.26), rgba(125, 163, 236, 0.2));
   border: 1px solid rgba(255, 224, 181, 0.34);
   color: #fff3dc;
   font-size: 0.85rem;
+  line-height: 1;
   white-space: nowrap;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.preview-chip-action {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: inherit;
+  line-height: inherit;
+  padding: 9px 12px;
+  min-height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 181, 0.34);
+  background: linear-gradient(120deg, rgba(255, 194, 120, 0.26), rgba(125, 163, 236, 0.2));
+  color: #fff3dc;
+  cursor: pointer;
+  transition: transform 180ms ease, filter 180ms ease, border-color 180ms ease;
+}
+
+.preview-chip-action:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  border-color: rgba(255, 233, 201, 0.5);
+}
+
+.preview-chip-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.preview-chip-static {
+  pointer-events: none;
+  cursor: default;
+  transform: none;
 }
 
 .frame-canvas {
@@ -628,6 +667,17 @@ label span {
   padding: 24px;
 }
 
+.material-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.material-heading-actions .preview-chip {
+  min-height: 34px;
+  padding: 9px 12px;
+}
+
 .plan-quick-body {
   margin-top: 12px;
   display: grid;
@@ -812,6 +862,11 @@ button:disabled {
   .panel-heading {
     flex-direction: column;
     align-items: start;
+  }
+
+  .material-heading-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .summary-grid {

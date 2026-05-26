@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import * as XLSX from 'xlsx';
 
 type ProfileFinish = '银色阳极' | '黑色喷粉' | '香槟金';
 type ConnectorMaterial = '铝合金' | '碳钢镀锌' | '304不锈钢';
@@ -960,6 +961,47 @@ export default function App() {
       back: '木纹板',
     });
     setPartitionPanelMaterial('镀锌钢板');
+  }
+
+  function exportMaterialListToExcel() {
+    const timestamp = new Date();
+    const dateText = timestamp.toISOString().slice(0, 10);
+    const planLabel = planName.trim() || buildPlanName(config);
+    const rows = materialList.map((item) => ({
+      项目: item.name,
+      规格: item.spec,
+      数量: item.quantity,
+      单位: item.unit,
+      合计: item.total,
+      备注: item.note,
+    }));
+
+    const workbook = XLSX.utils.book_new();
+    const summary = [
+      ['方案名称', planLabel],
+      ['外尺寸', `${safeWidth} × ${safeHeight} × ${safeDepth} mm`],
+      ['型材总长度', `${formatNumber(stats.profileLength)} mm`],
+      ['连接件数量', `${stats.connectorCount} 个`],
+      ['柜门面积', `${stats.doorArea.toFixed(2)} ㎡`],
+      ['预估成本', `¥ ${formatNumber(stats.materialCost)}`],
+      ['导出时间', timestamp.toLocaleString('zh-CN')],
+      [],
+    ];
+    const header = [['项目', '规格', '数量', '单位', '合计', '备注']];
+    const body = rows.map((item) => [item.项目, item.规格, item.数量, item.单位, item.合计, item.备注]);
+    const sheet = XLSX.utils.aoa_to_sheet([...summary, ...header, ...body]);
+
+    sheet['!cols'] = [
+      { wch: 20 },
+      { wch: 28 },
+      { wch: 10 },
+      { wch: 10 },
+      { wch: 20 },
+      { wch: 34 },
+    ];
+
+    XLSX.utils.book_append_sheet(workbook, sheet, '材料清单');
+    XLSX.writeFile(workbook, `材料清单-${safeWidth}x${safeHeight}x${safeDepth}-${dateText}.xlsx`);
   }
 
   function commitColumnWidthDraft(columnIndex: number) {
@@ -2101,7 +2143,14 @@ export default function App() {
                   <h2>材料清单</h2>
                   <p>按当前尺寸换算出建议采购用量。</p>
                 </div>
-                <div className="preview-chip">自动换算</div>
+                <div className="material-heading-actions">
+                  <button type="button" className="preview-chip preview-chip-action preview-chip-static" tabIndex={-1} aria-label="自动换算状态">
+                    自动换算
+                  </button>
+                  <button type="button" className="preview-chip preview-chip-action" onClick={exportMaterialListToExcel}>
+                    导出 Excel
+                  </button>
+                </div>
               </div>
 
               <div className="table-shell">
