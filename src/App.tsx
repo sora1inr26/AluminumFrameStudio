@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 type ProfileFinish = '银色阳极' | '黑色喷粉' | '香槟金';
 type ConnectorMaterial = '铝合金' | '碳钢镀锌' | '304不锈钢';
@@ -52,6 +52,21 @@ type MaterialLine = {
   unit: string;
   total: string;
   note: string;
+};
+
+type ResizeHandleType = 'width' | 'height' | 'depth';
+type DragResizeState = {
+  type: ResizeHandleType;
+  pointerId: number;
+};
+type DragDividerState = {
+  dividerIndex: number;
+  pointerId: number;
+};
+type DragHintState = {
+  x: number;
+  y: number;
+  label: string;
 };
 
 const profileFinishes: ProfileFinish[] = ['银色阳极', '黑色喷粉', '香槟金'];
@@ -463,6 +478,7 @@ function buildMaterialList(
 }
 
 export default function App() {
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [width, setWidth] = useState(1200);
   const [height, setHeight] = useState(2200);
   const [depth, setDepth] = useState(600);
@@ -501,6 +517,9 @@ export default function App() {
   const [planName, setPlanName] = useState('');
   const [savedPlans, setSavedPlans] = useState<SavedPlan[]>(() => getStoragePlans());
   const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [dragResizeState, setDragResizeState] = useState<DragResizeState | null>(null);
+  const [dragDividerState, setDragDividerState] = useState<DragDividerState | null>(null);
+  const [dragHintState, setDragHintState] = useState<DragHintState | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -804,7 +823,7 @@ export default function App() {
     const frameY = 116;
     const frameWidth = 448;
     const frameHeight = 270;
-    const depthOffset = clamp(safeDepth / 7, 38, 88);
+    const depthOffset = 38 + ((safeDepth - 250) / (1200 - 250)) * (88 - 38);
     const totalNetWidth = netColumnWidthMmList.reduce((sum, current) => sum + current, 0) || 1;
     const columnWidths = netColumnWidthMmList.map((columnNetWidth, index) => {
       if (index === netColumnWidthMmList.length - 1) {
@@ -984,6 +1003,211 @@ export default function App() {
   const hasExpandedSection = configSections.some((sectionKey) => !sectionCollapsed[sectionKey]);
 
   const selectedPlan = savedPlans.find((plan) => plan.id === selectedPlanId);
+  const previewCursor = dragResizeState?.type === 'width'
+    ? 'ew-resize'
+    : dragResizeState?.type === 'height'
+      ? 'ns-resize'
+      : dragResizeState?.type === 'depth'
+        ? 'nesw-resize'
+        : dragDividerState
+          ? 'ew-resize'
+        : 'default';
+
+  function updateWidthWithColumnScale(nextWidthValue: number) {
+    const nextWidth = clamp(Math.round(nextWidthValue), 400, 3000);
+    setWidth(nextWidth);
+    setColumnNetWidths((currentWidths) => {
+      const nextTotal = Math.max(safeColumnCount * 60, nextWidth - (safeColumnCount + 1) * safeLayerThickness);
+      const nextFallback = Math.max(40, Math.round(nextTotal / safeColumnCount));
+      return scaleColumnNetWidths(currentWidths, safeColumnCount, nextTotal, nextFallback);
+    });
+  }
+
+  function updateHeightValue(nextHeightValue: number) {
+    setHeight(clamp(Math.round(nextHeightValue), 500, 3200));
+  }
+
+  function updateDepthValue(nextDepthValue: number) {
+    setDepth(clamp(Math.round(nextDepthValue), 250, 1200));
+  }
+
+  function toDragStep(value: number, event: ReactPointerEvent<SVGElement>) {
+    const step = event.shiftKey ? 5 : 10;
+    return Math.round(value / step) * step;
+  }
+
+  function updateDragHint(pointX: number, pointY: number, label: string) {
+    setDragHintState({
+      x: clamp(pointX + 14, 24, preview.viewWidth - 24),
+      y: clamp(pointY - 16, 24, preview.viewHeight - 24),
+      label,
+    });
+  }
+
+  function getSvgViewPoint(event: ReactPointerEvent<SVGElement>) {
+    const svg = svgRef.current;
+    if (!svg) {
+      return null;
+    }
+
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) {
+      return null;
+    }
+
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * preview.viewWidth,
+      y: ((event.clientY - rect.top) / rect.height) * preview.viewHeight,
+    };
+  }
+
+  function depthFromPoint(pointX: number, pointY: number) {
+    const minDepth = 250;
+    const maxDepth = 1200;
+    const minDepthOffset = 38;
+    const maxDepthOffset = 88;
+    const startX = preview.frameX - 10;
+    const startY = preview.frameY - 8;
+    const dirLength = Math.hypot(1, 0.68);
+    const unitX = 1 / dirLength;
+    const unitY = -0.68 / dirLength;
+    const projectedOffset = (pointX - startX) * unitX + (pointY - startY) * unitY;
+    const nextOffset = clamp(projectedOffset, minDepthOffset, maxDepthOffset);
+    const ratio = (nextOffset - minDepthOffset) / (maxDepthOffset - minDepthOffset);
+    return clamp(Math.round(minDepth + ratio * (maxDepth - minDepth)), minDepth, maxDepth);
+  }
+
+  function applyResizeFromPointer(type: ResizeHandleType, event: ReactPointerEvent<SVGElement>) {
+    const point = getSvgViewPoint(event);
+    if (!point) {
+      return;
+    }
+
+    if (type === 'width') {
+      const widthMmPerViewUnit = safeWidth / preview.frameWidth;
+      const nextWidth = toDragStep((point.x - preview.frameX) * widthMmPerViewUnit, event);
+      updateWidthWithColumnScale(nextWidth);
+      updateDragHint(point.x, point.y, `宽度 ${clamp(Math.round(nextWidth), 400, 3000)} mm`);
+      return;
+    }
+
+    if (type === 'height') {
+      const heightMmPerViewUnit = safeHeight / preview.frameHeight;
+      const nextHeight = toDragStep((point.y - preview.frameY) * heightMmPerViewUnit, event);
+      updateHeightValue(nextHeight);
+      updateDragHint(point.x, point.y, `高度 ${clamp(Math.round(nextHeight), 500, 3200)} mm`);
+      return;
+    }
+
+    const nextDepth = toDragStep(depthFromPoint(point.x, point.y), event);
+    updateDepthValue(nextDepth);
+    updateDragHint(point.x, point.y, `深度 ${clamp(Math.round(nextDepth), 250, 1200)} mm`);
+  }
+
+  function startResizeDrag(type: ResizeHandleType, event: ReactPointerEvent<SVGElement>) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragResizeState({ type, pointerId: event.pointerId });
+    applyResizeFromPointer(type, event);
+  }
+
+  function moveResizeDrag(event: ReactPointerEvent<SVGElement>) {
+    if (!dragResizeState || event.pointerId !== dragResizeState.pointerId) {
+      return;
+    }
+
+    applyResizeFromPointer(dragResizeState.type, event);
+  }
+
+  function endResizeDrag(event: ReactPointerEvent<SVGElement>) {
+    if (!dragResizeState || event.pointerId !== dragResizeState.pointerId) {
+      return;
+    }
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDragResizeState(null);
+    setDragHintState(null);
+  }
+
+  function applyDividerFromPointer(dividerIndex: number, event: ReactPointerEvent<SVGElement>) {
+    const point = getSvgViewPoint(event);
+    if (!point) {
+      return;
+    }
+
+    const totalNet = netColumnWidthMmList.reduce((sum, current) => sum + current, 0);
+    if (totalNet <= 0) {
+      return;
+    }
+
+    const leftColumnIndex = dividerIndex;
+    const rightColumnIndex = dividerIndex + 1;
+    const leftValue = netColumnWidthMmList[leftColumnIndex] ?? 0;
+    const rightValue = netColumnWidthMmList[rightColumnIndex] ?? 0;
+    const pairTotal = leftValue + rightValue;
+    if (pairTotal <= 80) {
+      return;
+    }
+
+    const prefixBeforePair = netColumnWidthMmList
+      .slice(0, leftColumnIndex)
+      .reduce((sum, current) => sum + current, 0);
+
+    const ratio = clamp((point.x - preview.frameX) / preview.frameWidth, 0, 1);
+    const targetCumulative = Math.round(ratio * totalNet);
+    const boundedCumulative = clamp(targetCumulative, prefixBeforePair + 40, prefixBeforePair + pairTotal - 40);
+    const rawLeft = boundedCumulative - prefixBeforePair;
+    const nextLeft = clamp(toDragStep(rawLeft, event), 40, pairTotal - 40);
+    const nextRight = pairTotal - nextLeft;
+
+    setColumnNetWidths((currentWidths) => {
+      const fallback = Math.max(40, Math.round(theoreticalNetWidth / safeColumnCount));
+      const normalized = safeColumnCount === 2
+        ? normalizeLinkedTwoColumnWidths(currentWidths, theoreticalNetWidth, fallback)
+        : normalizeColumnNetWidths(safeColumnCount, currentWidths, fallback);
+
+      return normalized.map((value, index) => {
+        if (index === leftColumnIndex) {
+          return nextLeft;
+        }
+        if (index === rightColumnIndex) {
+          return nextRight;
+        }
+        return value;
+      });
+    });
+
+    updateDragHint(point.x, point.y, `列宽 ${nextLeft} mm | ${nextRight} mm`);
+  }
+
+  function startDividerDrag(dividerIndex: number, event: ReactPointerEvent<SVGElement>) {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragDividerState({ dividerIndex, pointerId: event.pointerId });
+    applyDividerFromPointer(dividerIndex, event);
+  }
+
+  function moveDividerDrag(event: ReactPointerEvent<SVGElement>) {
+    if (!dragDividerState || event.pointerId !== dragDividerState.pointerId) {
+      return;
+    }
+
+    applyDividerFromPointer(dragDividerState.dividerIndex, event);
+  }
+
+  function endDividerDrag(event: ReactPointerEvent<SVGElement>) {
+    if (!dragDividerState || event.pointerId !== dragDividerState.pointerId) {
+      return;
+    }
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setDragDividerState(null);
+    setDragHintState(null);
+  }
 
   return (
     <div className="app-shell">
@@ -1078,24 +1302,16 @@ export default function App() {
                       min={400}
                       max={3000}
                       value={width}
-                      onChange={(event) => {
-                        const nextWidth = numberFromString(event.target.value, width);
-                        setWidth(nextWidth);
-                        setColumnNetWidths((currentWidths) => {
-                          const nextTotal = Math.max(safeColumnCount * 60, nextWidth - (safeColumnCount + 1) * safeLayerThickness);
-                          const nextFallback = Math.max(40, Math.round(nextTotal / safeColumnCount));
-                          return scaleColumnNetWidths(currentWidths, safeColumnCount, nextTotal, nextFallback);
-                        });
-                      }}
+                      onChange={(event) => updateWidthWithColumnScale(numberFromString(event.target.value, width))}
                     />
                   </label>
                   <label>
                     高度（mm）
-                    <input type="number" min={500} max={3200} value={height} onChange={(event) => setHeight(numberFromString(event.target.value, height))} />
+                    <input type="number" min={500} max={3200} value={height} onChange={(event) => updateHeightValue(numberFromString(event.target.value, height))} />
                   </label>
                   <label>
                     深度（mm）
-                    <input type="number" min={250} max={1200} value={depth} onChange={(event) => setDepth(numberFromString(event.target.value, depth))} />
+                    <input type="number" min={250} max={1200} value={depth} onChange={(event) => updateDepthValue(numberFromString(event.target.value, depth))} />
                   </label>
                   <label>
                     预览尺寸标注
@@ -1538,8 +1754,9 @@ export default function App() {
               <div className="preview-main">
                 <div className="preview-canvas-shell">
                   <svg
+                    ref={svgRef}
                     className="frame-canvas"
-                    style={{ minWidth: `${previewCanvasMinWidth}px` }}
+                    style={{ minWidth: `${previewCanvasMinWidth}px`, cursor: previewCursor }}
                     viewBox={`0 0 ${preview.viewWidth} ${preview.viewHeight}`}
                     role="img"
                     aria-label="铝型材框架预览图"
@@ -1617,6 +1834,87 @@ export default function App() {
                   markerEnd="url(#dimArrow)"
                 />
                 <text x={preview.frameX + preview.depthOffset / 2 - 10} y={preview.depthY - 24} className="svg-label" textAnchor="middle">{depthDimensionLabel}</text>
+
+                <g className="resize-handle-group" data-active={dragResizeState?.type === 'width'}>
+                  <line
+                    x1={preview.frameX + preview.frameWidth}
+                    y1={preview.frameY + 24}
+                    x2={preview.frameX + preview.frameWidth}
+                    y2={preview.frameY + preview.frameHeight - 24}
+                    className="resize-handle-line"
+                  />
+                  <circle
+                    cx={preview.frameX + preview.frameWidth}
+                    cy={preview.frameY + preview.frameHeight / 2}
+                    r="13"
+                    className="resize-handle-hit resize-handle-ew"
+                    onPointerDown={(event) => startResizeDrag('width', event)}
+                    onPointerMove={moveResizeDrag}
+                    onPointerUp={endResizeDrag}
+                    onPointerCancel={endResizeDrag}
+                  />
+                  <circle
+                    cx={preview.frameX + preview.frameWidth}
+                    cy={preview.frameY + preview.frameHeight / 2}
+                    r="6"
+                    className="resize-handle-dot"
+                    pointerEvents="none"
+                  />
+                </g>
+
+                <g className="resize-handle-group" data-active={dragResizeState?.type === 'height'}>
+                  <line
+                    x1={preview.frameX + 24}
+                    y1={preview.frameY + preview.frameHeight}
+                    x2={preview.frameX + preview.frameWidth - 24}
+                    y2={preview.frameY + preview.frameHeight}
+                    className="resize-handle-line"
+                  />
+                  <circle
+                    cx={preview.frameX + preview.frameWidth / 2}
+                    cy={preview.frameY + preview.frameHeight}
+                    r="13"
+                    className="resize-handle-hit resize-handle-ns"
+                    onPointerDown={(event) => startResizeDrag('height', event)}
+                    onPointerMove={moveResizeDrag}
+                    onPointerUp={endResizeDrag}
+                    onPointerCancel={endResizeDrag}
+                  />
+                  <circle
+                    cx={preview.frameX + preview.frameWidth / 2}
+                    cy={preview.frameY + preview.frameHeight}
+                    r="6"
+                    className="resize-handle-dot"
+                    pointerEvents="none"
+                  />
+                </g>
+
+                <g className="resize-handle-group" data-active={dragResizeState?.type === 'depth'}>
+                  <line
+                    x1={preview.frameX - 10}
+                    y1={preview.frameY - 8}
+                    x2={preview.depthX - 10}
+                    y2={preview.depthY - 8}
+                    className="resize-handle-line"
+                  />
+                  <circle
+                    cx={preview.depthX - 10}
+                    cy={preview.depthY - 8}
+                    r="13"
+                    className="resize-handle-hit resize-handle-depth"
+                    onPointerDown={(event) => startResizeDrag('depth', event)}
+                    onPointerMove={moveResizeDrag}
+                    onPointerUp={endResizeDrag}
+                    onPointerCancel={endResizeDrag}
+                  />
+                  <circle
+                    cx={preview.depthX - 10}
+                    cy={preview.depthY - 8}
+                    r="6"
+                    className="resize-handle-dot"
+                    pointerEvents="none"
+                  />
+                </g>
 
                 <polygon points={`${preview.frameX},${preview.frameY} ${preview.depthX},${preview.depthY} ${preview.depthX + preview.frameWidth},${preview.depthY} ${preview.frameX + preview.frameWidth},${preview.frameY}`} fill="url(#wireFill)" stroke={preview.frameTint} strokeWidth="1.5" />
                 <polygon points={`${preview.frameX},${preview.frameY + preview.frameHeight} ${preview.depthX},${preview.depthY + preview.frameHeight} ${preview.depthX + preview.frameWidth},${preview.depthY + preview.frameHeight} ${preview.frameX + preview.frameWidth},${preview.frameY + preview.frameHeight}`} fill="rgba(255,255,255,0.02)" stroke={preview.frameTint} strokeWidth="1.5" />
@@ -1728,6 +2026,49 @@ export default function App() {
                 {preview.columnPositions.slice(1).map((position, index) => (
                   <line key={`divider-${index}`} x1={position} y1={preview.frameY} x2={position} y2={preview.frameY + preview.frameHeight} stroke={preview.frameTint} strokeWidth="2" />
                 ))}
+
+                {preview.columnPositions.slice(1).map((position, index) => (
+                  <g key={`divider-handle-${index}`} className="column-divider-handle-group" data-active={dragDividerState?.dividerIndex === index}>
+                    <line
+                      x1={position}
+                      y1={preview.frameY + 20}
+                      x2={position}
+                      y2={preview.frameY + preview.frameHeight - 20}
+                      className="column-divider-track"
+                    />
+                    <circle
+                      cx={position}
+                      cy={preview.frameY + preview.frameHeight / 2}
+                      r="12"
+                      className="column-divider-hit"
+                      onPointerDown={(event) => startDividerDrag(index, event)}
+                      onPointerMove={moveDividerDrag}
+                      onPointerUp={endDividerDrag}
+                      onPointerCancel={endDividerDrag}
+                    />
+                    <path
+                      d={`M ${position - 4} ${preview.frameY + preview.frameHeight / 2} L ${position + 4} ${preview.frameY + preview.frameHeight / 2}`}
+                      className="column-divider-dot"
+                      pointerEvents="none"
+                    />
+                  </g>
+                ))}
+
+                {dragHintState && (
+                  <g className="drag-hint">
+                    <rect
+                      x={dragHintState.x - Math.max(54, Math.round(dragHintState.label.length * 4.2))}
+                      y={dragHintState.y - 18}
+                      width={Math.max(108, Math.round(dragHintState.label.length * 8.4))}
+                      height="24"
+                      rx="7"
+                      className="drag-hint-box"
+                    />
+                    <text x={dragHintState.x} y={dragHintState.y - 2} textAnchor="middle" className="drag-hint-text">
+                      {dragHintState.label}
+                    </text>
+                  </g>
+                )}
 
                   </svg>
                 </div>
