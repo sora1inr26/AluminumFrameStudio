@@ -839,6 +839,8 @@ export default function App() {
     }, []);
     const depthX = frameX + depthOffset;
     const depthY = frameY - depthOffset * 0.68;
+    const depthHandleX = depthX - 36;
+    const depthHandleY = depthY + 8;
     const shelfThickness = clamp(safeLayerThickness / 5, 2, 9);
     const frameTint = profileFinish === '黑色喷粉' ? '#2d323a' : profileFinish === '香槟金' ? '#9f8a58' : '#c4cad4';
     const doorFill = doorMaterial === '无柜门'
@@ -861,6 +863,8 @@ export default function App() {
       depthOffset,
       depthX,
       depthY,
+      depthHandleX,
+      depthHandleY,
       columnWidths,
       columnPositions,
       safeColumnCount,
@@ -1933,15 +1937,15 @@ export default function App() {
 
                 <g className="resize-handle-group" data-active={dragResizeState?.type === 'depth'}>
                   <line
-                    x1={preview.frameX - 10}
-                    y1={preview.frameY - 8}
+                    x1={preview.depthHandleX}
+                    y1={preview.depthHandleY}
                     x2={preview.depthX - 10}
                     y2={preview.depthY - 8}
                     className="resize-handle-line"
                   />
                   <circle
-                    cx={preview.depthX - 10}
-                    cy={preview.depthY - 8}
+                    cx={preview.depthHandleX}
+                    cy={preview.depthHandleY}
                     r="13"
                     className="resize-handle-hit resize-handle-depth"
                     onPointerDown={(event) => startResizeDrag('depth', event)}
@@ -1950,8 +1954,8 @@ export default function App() {
                     onPointerCancel={endResizeDrag}
                   />
                   <circle
-                    cx={preview.depthX - 10}
-                    cy={preview.depthY - 8}
+                    cx={preview.depthHandleX}
+                    cy={preview.depthHandleY}
                     r="6"
                     className="resize-handle-dot"
                     pointerEvents="none"
