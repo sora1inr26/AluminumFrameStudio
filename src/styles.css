@@ -1,10 +1,12 @@
 :root {
   color-scheme: dark;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Avenir Next', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei UI', ui-sans-serif, sans-serif;
   background:
-    radial-gradient(circle at top left, rgba(255, 194, 102, 0.16), transparent 34%),
-    radial-gradient(circle at top right, rgba(77, 126, 255, 0.16), transparent 26%),
-    linear-gradient(160deg, #09111f 0%, #101a2c 40%, #16243a 100%);
+    radial-gradient(circle at 12% 8%, rgba(255, 200, 118, 0.2), transparent 32%),
+    radial-gradient(circle at 84% 20%, rgba(88, 145, 255, 0.18), transparent 28%),
+    radial-gradient(circle at 70% 88%, rgba(77, 206, 176, 0.14), transparent 30%),
+    repeating-linear-gradient(130deg, rgba(255, 255, 255, 0.018) 0, rgba(255, 255, 255, 0.018) 1px, transparent 1px, transparent 18px),
+    linear-gradient(158deg, #09101c 0%, #101a2b 42%, #162741 100%);
   color: #edf2f7;
 }
 
@@ -21,6 +23,7 @@ body,
 
 body {
   min-height: 100vh;
+  background-attachment: fixed;
 }
 
 button,
@@ -35,11 +38,24 @@ select {
   overflow: hidden;
 }
 
+.app-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 16%, rgba(255, 255, 255, 0.06), transparent 34%),
+    radial-gradient(circle at 82% 84%, rgba(255, 181, 94, 0.06), transparent 30%);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+
 .ambient {
   position: absolute;
   border-radius: 999px;
   filter: blur(30px);
   pointer-events: none;
+  animation: floatAmbient 12s ease-in-out infinite;
 }
 
 .ambient-a {
@@ -54,6 +70,7 @@ select {
   width: 20rem;
   height: 20rem;
   background: rgba(107, 149, 255, 0.15);
+  animation-delay: -5s;
 }
 
 .layout {
@@ -69,9 +86,13 @@ select {
 .hero-card,
 .panel {
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 20, 0.64);
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015) 26%, rgba(255, 255, 255, 0.01) 68%),
+    rgba(8, 12, 20, 0.64);
   backdrop-filter: blur(18px);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.26);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .hero-card {
@@ -81,14 +102,15 @@ select {
   gap: 18px;
   grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.8fr);
   align-items: end;
+  animation: cardReveal 480ms ease-out both;
 }
 
 .eyebrow {
   margin: 0 0 10px;
   text-transform: uppercase;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.2em;
   font-size: 0.78rem;
-  color: #f3b86e;
+  color: #f7c37f;
 }
 
 .hero-copy h1 {
@@ -96,6 +118,11 @@ select {
   font-size: clamp(2rem, 4vw, 4.5rem);
   line-height: 0.96;
   letter-spacing: -0.05em;
+  background: linear-gradient(132deg, #fef4df 8%, #f5c27d 42%, #c7dfff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
 }
 
 .lede {
@@ -155,6 +182,7 @@ select {
   gap: 24px;
   grid-template-columns: minmax(290px, 390px) minmax(0, 1fr);
   align-items: start;
+  animation: cardReveal 580ms ease-out both;
 }
 
 .content-stack {
@@ -164,6 +192,14 @@ select {
 
 .panel {
   border-radius: 28px;
+  transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+}
+
+.panel:hover {
+  border-color: rgba(255, 222, 178, 0.32);
+  box-shadow:
+    0 28px 66px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .controls {
@@ -400,11 +436,12 @@ label span {
 .preview-chip {
   padding: 9px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #f2c47f;
+  background: linear-gradient(120deg, rgba(255, 194, 120, 0.26), rgba(125, 163, 236, 0.2));
+  border: 1px solid rgba(255, 224, 181, 0.34);
+  color: #fff3dc;
   font-size: 0.85rem;
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .frame-canvas {
@@ -413,8 +450,13 @@ label span {
   height: auto;
   margin-top: 18px;
   border-radius: 24px;
-  background: linear-gradient(180deg, rgba(14, 18, 26, 0.92), rgba(10, 13, 19, 0.98));
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    radial-gradient(circle at 16% 8%, rgba(255, 211, 153, 0.1), transparent 28%),
+    linear-gradient(180deg, rgba(14, 18, 26, 0.92), rgba(10, 13, 19, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px rgba(0, 0, 0, 0.24);
 }
 
 .preview-main {
@@ -566,8 +608,8 @@ label span {
 .summary-grid article {
   padding: 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.11);
 }
 
 .summary-grid span {
@@ -662,15 +704,17 @@ td span {
 
 button {
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.07);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
   color: #f6f8fb;
   border-radius: 14px;
   padding: 12px 14px;
   cursor: pointer;
+  transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
 }
 
 button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  transform: translateY(-1px);
 }
 
 button:disabled {
@@ -683,6 +727,7 @@ button:disabled {
   border-color: rgba(255, 197, 121, 0.6);
   color: #20140a;
   font-weight: 700;
+  box-shadow: 0 10px 22px rgba(206, 126, 52, 0.3);
 }
 
 .primary-button:hover:not(:disabled) {
@@ -691,6 +736,40 @@ button:disabled {
 
 .ghost-button {
   background: rgba(255, 255, 255, 0.04);
+}
+
+@keyframes floatAmbient {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.05);
+  }
+}
+
+@keyframes cardReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient,
+  .hero-card,
+  .workspace {
+    animation: none;
+  }
+
+  button,
+  .panel {
+    transition: none;
+  }
 }
 
 .hint-text {
